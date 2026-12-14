@@ -19,10 +19,10 @@ from flask import Flask, jsonify, request, send_file   # Flask : micro-framework
 from pydantic import BaseModel, Field, ValidationError   # Pydantic : validation des données reçues
 
 from configuration import (
-    CATEGORIES_ORDINALES, CHEMIN_MODELE_VOLET1, CHEMIN_MODELE_VOLET2, CHEMIN_PAGE_ACCUEIL, CHEMIN_PAGE_TABLEAU_DE_BORD, CHEMIN_REGISTRE, COLONNES_VOLET1,
-    COLONNES_VOLET2, GROUPES_FORMULAIRE, LIBELLES_FRANCAIS, NOMS_NIVEAUX_RISQUE, POIDS_INDICE_RISQUE,
-    SCORE_EPUISEMENT_TYPIQUE, SEUIL_DECISION_SOUTIEN,
-    VALEURS_NOMINALES,
+    CATEGORIES_ORDINALES, CHEMIN_MODELE_VOLET1, CHEMIN_MODELE_VOLET2, CHEMIN_PAGE_ACCUEIL, CHEMIN_PAGE_INTERFACE, CHEMIN_PAGE_TABLEAU_DE_BORD, CHEMIN_REGISTRE, COLONNES_VOLET1,
+    COLONNES_VOLET2, ETAPES_INTERFACE, GROUPES_FORMULAIRE, LIBELLES_FRANCAIS, MOTS_PAR_VARIABLE, NIVEAUX_AIDE,
+    NOMS_NIVEAUX_RISQUE, POIDS_INDICE_RISQUE, SCORE_EPUISEMENT_TYPIQUE, SEUIL_DECISION_SOUTIEN,
+    VALEURS_NOMINALES, VALEURS_PAR_DEFAUT, VARIABLES_INTERFACE, calculer_niveau_aide, mot_le_plus_proche,
 )
 from exemples_demo import EXEMPLES_ETUDIANTS
 from explication import calculer_contributions, lister_facteurs_principaux, suggerer_type_de_soutien
@@ -67,8 +67,10 @@ def charger_registre() -> tuple:
     for position, etudiant in enumerate(etudiants):
         probabilites_etudiant = probabilites[position]
         code_niveau = int(modele_risque.classes_[probabilites_etudiant.argmax()])
+        probabilite_eleve = float(dict(zip(modele_risque.classes_, probabilites_etudiant))[2])
         resume.append({
             "numero_etudiant": etudiant["numero_etudiant"], "nom": etudiant["nom"],
+            "niveau_aide": calculer_niveau_aide(probabilite_eleve),
             "programme": libeller_programme(etudiant), "filiere": etudiant["stream"],
             "annee": etudiant["year_of_study"], "age": etudiant["age"],
             "niveau_risque": NOMS_NIVEAUX_RISQUE[code_niveau],
@@ -161,6 +163,25 @@ def page_accueil():
     return send_file(CHEMIN_PAGE_ACCUEIL, mimetype="text/html")
 
 
+@app.route("/interface", methods=["GET"])
+def page_interface_simplifiee():
+    """Interface simplifiée : rechercher un étudiant, répondre en mots, voir le niveau d'aide en direct."""
+    return send_file(CHEMIN_PAGE_INTERFACE, mimetype="text/html")
+
+
+@app.route("/api/interface", methods=["GET"])
+def decrire_interface():
+    """Questions en mots de l'interface simplifiée, valeurs par défaut et niveaux d'aide."""
+    etapes = [{"titre": titre, "questions": [
+        {"variable": variable, "libelle": libelle,
+         "mots": [{"mot": mot, "valeur": valeur} for mot, valeur in mots]}
+        for variable, libelle, mots in questions]} for titre, questions in ETAPES_INTERFACE]
+    niveaux = [{"seuil": seuil, "code": code, "titre": titre, "icone": icone, "action": action}
+               for seuil, code, titre, icone, action in reversed(NIVEAUX_AIDE)]
+    return jsonify({"etapes": etapes, "valeurs_par_defaut": VALEURS_PAR_DEFAUT,
+                    "niveaux_aide": niveaux, "avertissement": AVERTISSEMENT})
+
+
 @app.route("/api", methods=["GET"])
 def accueil():
     """Message d'accueil JSON pour vérifier que l'API fonctionne."""
@@ -221,6 +242,11 @@ def detailler_etudiant(numero_etudiant):
     fiche["type_soutien_suggere"] = suggerer_type_de_soutien(contributions) if fiche["niveau_risque"] == "Élevé" else None
     fiche["profil"] = {LIBELLES_FRANCAIS[nom]: (None if pd.isna(valeur) else (valeur.item() if hasattr(valeur, "item") else valeur))
                        for nom, valeur in tableau_etudiant.iloc[0].items()}
+    variables_brutes = {nom: (None if pd.isna(valeur) else (valeur.item() if hasattr(valeur, "item") else valeur))
+                        for nom, valeur in tableau_etudiant.iloc[0].items()}
+    fiche["variables"] = variables_brutes
+    fiche["reponses_en_mots"] = {variable: mot_le_plus_proche(variable, variables_brutes[variable])
+                                 for variable in VARIABLES_INTERFACE if variables_brutes[variable] is not None}
     fiche["avertissement"] = AVERTISSEMENT
     return jsonify(fiche)
 
@@ -253,6 +279,7 @@ def predire():
             "probabilites": {NOMS_NIVEAUX_RISQUE[int(classe)]: round(float(probabilite), 4)
                              for classe, probabilite in zip(modele_risque.classes_, probabilites)},
             "indice_risque": calculer_indice_risque(modele_risque.classes_, probabilites),
+            "niveau_aide": calculer_niveau_aide(float(dict(zip(modele_risque.classes_, probabilites))[2])),
             "facteurs_principaux": facteurs,
             "type_soutien_suggere": suggerer_type_de_soutien(contributions) if code_niveau == 2 else None,
             "avertissement": AVERTISSEMENT,

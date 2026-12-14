@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risque d'épuisement – Interface simplifiée</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --encre:#1f2933; --gris:#52606d; --fond:#f5f7fa; --carte:#fff; --bord:#d9e0e8; --accent:#2f5d9e;
+          --vert:#1f7a4d; --jaune:#a86a00; --orange:#c2570c; --rouge:#b3261e; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--encre); background:var(--fond); line-height:1.5; font-size:18px; }
+  header { background:var(--accent); color:#fff; padding:18px 24px; }
+  header h1 { margin:0; font-size:1.5rem; }
+  header p { margin:4px 0 0; opacity:.95; font-size:.9rem; }
+  nav { background:#1d3f73; padding:8px 24px; display:flex; gap:18px; font-size:.9rem; }
+  nav a { color:#cfe0ff; } nav a.actif { color:#fff; font-weight:600; }
+  main { max-width:1180px; margin:0 auto; padding:20px; display:grid; grid-template-columns:1fr 400px; gap:20px; align-items:start; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } .colonne-resultat { position:static !important; } }
+  section, .carte { background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:18px 20px; margin-bottom:16px; }
+  h2 { margin:0 0 10px; font-size:1.15rem; }
+  .numero { display:inline-block; width:28px; height:28px; line-height:28px; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:.9rem; margin-right:8px; }
+  label.recherche { display:block; font-weight:600; margin-bottom:6px; }
+  input[type=search] { width:100%; font:inherit; padding:10px 12px; border:2px solid var(--bord); border-radius:8px; }
+  input[type=search]:focus { outline:3px solid #9dbbe6; border-color:var(--accent); }
+  ul.resultats { list-style:none; margin:8px 0 0; padding:0; max-height:260px; overflow:auto; border:1px solid var(--bord); border-radius:8px; }
+  ul.resultats li { margin:0; }
+  ul.resultats button { width:100%; text-align:left; border:0; border-bottom:1px solid var(--bord); border-radius:0; background:#fff; padding:9px 12px; display:flex; justify-content:space-between; gap:10px; }
+  ul.resultats button:hover, ul.resultats button:focus { background:#eef3fb; }
+  .pastille { font-size:.8rem; padding:2px 10px; border-radius:12px; color:#fff; white-space:nowrap; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--accent); background:#fff; color:var(--accent); border-radius:8px; padding:8px 14px; }
+  .question { margin:0 0 16px; }
+  .question legend, .question .titre { font-weight:600; margin-bottom:6px; padding:0; }
+  fieldset { border:0; margin:0 0 16px; padding:0; }
+  .choix { display:flex; flex-wrap:wrap; gap:8px; }
+  .choix input { position:absolute; opacity:0; }
+  .choix label { border:2px solid var(--bord); border-radius:22px; padding:6px 14px; cursor:pointer; background:#fff; font-size:.95rem; }
+  .choix input:checked + span { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .choix label:has(input:checked) { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .choix label:has(input:focus-visible) { outline:3px solid #9dbbe6; }
+  .note { font-size:.82rem; color:var(--gris); }
+  .colonne-resultat { position:sticky; top:12px; }
+  .niveau { border-radius:12px; padding:18px; color:#fff; text-align:center; }
+  .niveau .icone { font-size:2.4rem; line-height:1; }
+  .niveau .titre-niveau { font-size:1.5rem; font-weight:700; margin:6px 0; }
+  .niveau.aucun_signe { background:var(--vert); } .niveau.a_surveiller { background:var(--jaune); }
+  .niveau.recommande { background:var(--orange); } .niveau.urgent { background:var(--rouge); }
+  .niveau.vide { background:#e4e9f0; color:var(--gris); }
+  .probabilite { font-size:2rem; font-weight:700; white-space:nowrap; }
+  .ligne-probabilite { margin:14px 0 0; }
+  .variation { font-size:1rem; font-weight:600; margin-left:8px; }
+  .variation.hausse { color:var(--rouge); } .variation.baisse { color:var(--vert); } .variation.nul { color:var(--gris); }
+  .jauge { position:relative; height:18px; border-radius:9px; background:linear-gradient(90deg,#1f7a4d 0%,#1f7a4d 50%,#a86a00 50%,#a86a00 75%,#c2570c 75%,#c2570c 85%,#b3261e 85%); margin:12px 0 4px; }
+  .jauge .curseur { position:absolute; top:-5px; width:6px; height:28px; background:#1f2933; border:1px solid #fff; border-radius:3px; transition:left .3s ease; }
+  .legende-jauge { display:flex; justify-content:space-between; font-size:.75rem; color:var(--gris); }
+  .dossier { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .avertissement { font-weight:600; font-size:.9rem; margin-top:12px; }
+  .erreur { color:var(--rouge); font-weight:600; }
+  @media (prefers-reduced-motion: reduce) { .jauge .curseur { transition:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Risque d'épuisement des étudiants</h1>
+  <p>Ce n'est pas un diagnostic. C'est une estimation statistique, faite sur un jeu de données Kaggle synthétique, pour orienter le soutien.</p>
+</header>
+<nav>
+  <strong style="color:#fff;margin-right:auto">Équipe 6</strong>
+  <a href="/interface" class="actif">Interface simplifiée</a>
+  <a href="/">Démonstration complète</a>
+  <a href="/tableau-de-bord">Tableau de bord</a>
+</nav>
+
+<main>
+  <div>
+    <section id="bloc-recherche" aria-labelledby="titre-recherche">
+      <h2 id="titre-recherche">Chercher un étudiant</h2>
+      <label class="recherche" for="champ-recherche">Nom ou numéro d'étudiant (7 chiffres)</label>
+      <input type="search" id="champ-recherche" autocomplete="off" placeholder="Ex. : Aïcha ou 2736632">
+      <ul class="resultats" id="liste-resultats" hidden></ul>
+      <p class="note">Les noms sont fictifs. <button type="button" id="bouton-nouvel-etudiant">Répondre sans dossier</button></p>
+      <div class="dossier" id="dossier" hidden>
+        <strong id="nom-etudiant"></strong>
+        <span class="note" id="detail-etudiant"></span>
+      </div>
+    </section>
+
+    <section aria-labelledby="titre-vie" id="etape-vie" hidden>
+      <h2 id="titre-vie"><span class="numero">1</span>Vie</h2>
+      <div id="questions-vie"></div>
+    </section>
+    <section aria-labelledby="titre-ia" id="etape-ia" hidden>
+      <h2 id="titre-ia"><span class="numero">2</span>Utilisation de l'IA</h2>
+      <div id="questions-ia"></div>
+      <p class="note">Les autres informations viennent du dossier de l'étudiant, ou de la valeur habituelle (valeur par défaut) s'il n'y a pas de dossier.</p>
+    </section>
+  </div>
+
+  <div class="colonne-resultat">
+    <section aria-labelledby="titre-resultat">
+      <h2 id="titre-resultat"><span class="numero">3</span>Résultat</h2>
+      <div id="resultat" aria-live="polite">
+        <div class="niveau vide"><div class="titre-niveau">Choisis un étudiant</div><div>ou clique sur « Répondre sans dossier ».</div></div>
+      </div>
+      <p class="avertissement">Ce n'est pas un diagnostic.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const etat = { configuration: null, registre: [], variables: {}, mots: {}, numero: null, dernierPourcentage: null, minuterie: null, version: 0 };
+
+function element(balise, texte, classe) {
+  const noeud = document.createElement(balise);
+  if (texte !== undefined) noeud.textContent = texte;
+  if (classe) noeud.className = classe;
+  return noeud;
+}
+async function lireJson(url, options) {
+  const reponse = await fetch(url, options);
+  if (!reponse.ok) throw new Error("Erreur " + reponse.status);
+  return reponse.json();
+}
+
+const COULEURS_PASTILLE = { aucun_signe: "#1f7a4d", a_surveiller: "#a86a00", recommande: "#c2570c", urgent: "#b3261e" };
+
+async function demarrer() {
+  try {
+    const [configuration, registre] = await Promise.all([lireJson("/api/interface"), lireJson("/api/registre")]);
+    etat.configuration = configuration;
+    etat.registre = registre.etudiants;
+  } catch (erreur) {
+    document.getElementById("resultat").replaceChildren(element("p", "Impossible de joindre l'API. Vérifie que le serveur tourne.", "erreur"));
+    return;
+  }
+  document.getElementById("champ-recherche").addEventListener("input", afficherResultatsRecherche);
+  document.getElementById("bouton-nouvel-etudiant").addEventListener("click", () => ouvrirDossier(null));
+}
+
+function normaliser(texte) {
+  return texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function afficherResultatsRecherche() {
+  const liste = document.getElementById("liste-resultats");
+  const saisie = normaliser(document.getElementById("champ-recherche").value.trim());
+  liste.replaceChildren();
+  if (saisie.length < 2) { liste.hidden = true; return; }
+  const trouves = etat.registre.filter(e => normaliser(e.nom).includes(saisie) || e.numero_etudiant.includes(saisie)).slice(0, 12);
+  if (!trouves.length) { liste.appendChild(element("li", "Aucun étudiant trouvé.", "note")).style.padding = "10px"; liste.hidden = false; return; }
+  for (const etudiant of trouves) {
+    const ligne = document.createElement("li");
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.append(element("span", etudiant.nom + " · " + etudiant.numero_etudiant));
+    const pastille = element("span", etudiant.niveau_aide.icone + " " + etudiant.niveau_aide.titre, "pastille");
+    pastille.style.background = COULEURS_PASTILLE[etudiant.niveau_aide.code];
+    bouton.appendChild(pastille);
+    bouton.addEventListener("click", () => ouvrirDossier(etudiant.numero_etudiant));
+    ligne.appendChild(bouton);
+    liste.appendChild(ligne);
+  }
+  liste.hidden = false;
+}
+
+async function ouvrirDossier(numero) {
+  document.getElementById("liste-resultats").hidden = true;
+  etat.dernierPourcentage = null;
+  etat.numero = numero;
+  const dossier = document.getElementById("dossier");
+  if (numero) {
+    try {
+      const fiche = await lireJson("/api/etudiants/" + encodeURIComponent(numero));
+      etat.variables = Object.assign({}, fiche.variables);
+      etat.mots = Object.assign({}, fiche.reponses_en_mots);
+      document.getElementById("nom-etudiant").textContent = fiche.nom + " · " + fiche.numero_etudiant;
+      document.getElementById("detail-etudiant").textContent = fiche.programme + ", année " + fiche.annee;
+      dossier.hidden = false;
+    } catch (erreur) {
+      document.getElementById("resultat").replaceChildren(element("p", "Dossier introuvable.", "erreur"));
+      return;
+    }
+  } else {
+    etat.variables = Object.assign({}, etat.configuration.valeurs_par_defaut);
+    etat.mots = {};
+    dossier.hidden = true;
+    for (const etape of etat.configuration.etapes) for (const question of etape.questions) {
+      etat.mots[question.variable] = motLePlusProche(question, etat.variables[question.variable]);
+    }
+  }
+  construireQuestions();
+  document.getElementById("etape-vie").hidden = false;
+  document.getElementById("etape-ia").hidden = false;
+  calculer();
+}
+
+function motLePlusProche(question, valeur) {
+  const proches = question.mots.map(m => ({ m, ecart: typeof m.valeur === "number" ? Math.abs(m.valeur - valeur) : (m.valeur === valeur ? 0 : 1e9) }));
+  proches.sort((a, b) => a.ecart - b.ecart);
+  return proches[0].m.mot;
+}
+
+function construireQuestions() {
+  const conteneurs = [document.getElementById("questions-vie"), document.getElementById("questions-ia")];
+  etat.configuration.etapes.forEach((etape, position) => {
+    const conteneur = conteneurs[position];
+    conteneur.replaceChildren();
+    for (const question of etape.questions) {
+      const groupe = document.createElement("fieldset");
+      groupe.className = "question";
+      groupe.appendChild(element("legend", question.libelle));
+      const choix = element("div", undefined, "choix");
+      for (const option of question.mots) {
+        const etiquette = document.createElement("label");
+        const bouton = document.createElement("input");
+        bouton.type = "radio"; bouton.name = question.variable; bouton.value = option.mot;
+        bouton.checked = etat.mots[question.variable] === option.mot;
+        bouton.addEventListener("change", () => {
+          etat.mots[question.variable] = option.mot;
+          etat.variables[question.variable] = option.valeur;
+          planifierCalcul();
+        });
+        etiquette.append(bouton, element("span", option.mot));
+        choix.appendChild(etiquette);
+      }
+      groupe.appendChild(choix);
+      conteneur.appendChild(groupe);
+    }
+  });
+}
+
+function planifierCalcul() {
+  clearTimeout(etat.minuterie);
+  etat.minuterie = setTimeout(calculer, 300);   // petit délai pour ne pas surcharger l'API
+}
+
+async function calculer() {
+  const version = ++etat.version;
+  try {
+    const donnees = {};
+    for (const [nom, valeur] of Object.entries(etat.variables)) if (valeur !== null) donnees[nom] = valeur;
+    const reponse = await lireJson("/predire", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(donnees) });
+    if (version !== etat.version) return;   // une réponse plus récente existe déjà
+    afficherResultat(reponse.resultats);
+  } catch (erreur) {
+    document.getElementById("resultat").replaceChildren(element("p", "Le calcul a échoué. Réessaie dans un instant.", "erreur"));
+  }
+}
+
+function afficherResultat(resultats) {
+  const aide = resultats.niveau_aide;
+  const pourcentage = Math.round(aide.probabilite_eleve * 1000) / 10;
+  const carte = element("div", undefined, "niveau " + aide.code);
+  carte.append(element("div", aide.icone, "icone"), element("div", aide.titre, "titre-niveau"), element("div", aide.action));
+  carte.firstChild.setAttribute("aria-hidden", "true");
+
+  const ligne = element("p", undefined, "ligne-probabilite");
+  ligne.append("Probabilité de niveau « Élevé »");
+  ligne.appendChild(document.createElement("br"));
+  ligne.appendChild(element("span", pourcentage.toFixed(1) + " %", "probabilite"));
+  if (etat.dernierPourcentage !== null) {
+    const ecart = Math.round((pourcentage - etat.dernierPourcentage) * 10) / 10;
+    const fleche = ecart > 0 ? "▲ +" + ecart.toFixed(1) : ecart < 0 ? "▼ " + ecart.toFixed(1) : "= 0.0";
+    ligne.appendChild(element("span", fleche + " pt", "variation " + (ecart > 0 ? "hausse" : ecart < 0 ? "baisse" : "nul")));
+  }
+  etat.dernierPourcentage = pourcentage;
+
+  const jauge = element("div", undefined, "jauge");
+  const curseur = element("div", undefined, "curseur");
+  curseur.style.left = "calc(" + Math.min(pourcentage, 100) + "% - 3px)";
+  jauge.appendChild(curseur);
+  const legende = element("div", undefined, "legende-jauge");
+  legende.append(element("span", "0 %"), element("span", "50 %"), element("span", "75 %"), element("span", "100 %"));
+
+  const facteurs = element("div");
+  facteurs.appendChild(element("h3", "Ce qui pèse le plus"));
+  const liste = document.createElement("ul");
+  for (const facteur of resultats.facteurs_principaux.slice(0, 3)) {
+    liste.appendChild(element("li", facteur.libelle.replace(/\s*\(.*?\)/g, "") + " : " + facteur.effet));
+  }
+  facteurs.appendChild(liste);
+
+  document.getElementById("resultat").replaceChildren(carte, ligne, jauge, legende, facteurs);
+}
+
+demarrer();
+</script>
+</body>
+</html>
