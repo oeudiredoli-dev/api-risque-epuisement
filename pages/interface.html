@@ -58,6 +58,17 @@
   .avertissement { font-weight:600; font-size:.9rem; margin-top:12px; }
   .erreur { color:var(--rouge); font-weight:600; }
   @media (prefers-reduced-motion: reduce) { .jauge .curseur { transition:none; } }
+  svg.volcan { width:100%; max-width:320px; height:auto; }
+  .zone-volcan { text-align:center; margin-bottom:10px; } .zone-volcan .etat { color:var(--gris); font-weight:600; margin:2px 0 0; }
+  /* volcan */
+  .fumee { transform-box:fill-box; transform-origin:center; animation:monter var(--duree,5s) ease-in infinite; opacity:0; }
+  .fumee:nth-child(2) { animation-delay:1.6s; } .fumee:nth-child(3) { animation-delay:3.2s; }
+  @keyframes monter { 0% { transform:translateY(6px) scale(.6); opacity:0; } 25% { opacity:var(--opacite-fumee,.4); } 100% { transform:translateY(-48px) scale(1.7); opacity:0; } }
+  .etincelle { animation:jaillir 1.4s ease-out infinite; opacity:0; transform-box:fill-box; }
+  .etincelle:nth-child(2) { animation-delay:.25s; } .etincelle:nth-child(3) { animation-delay:.5s; } .etincelle:nth-child(4) { animation-delay:.75s; } .etincelle:nth-child(5) { animation-delay:1s; }
+  @keyframes jaillir { 0% { transform:translate(0,0); opacity:1; } 100% { transform:translate(var(--dx),-70px); opacity:0; } }
+  #lueur { transition:opacity .5s; } #coulee { transition:stroke-dasharray .6s ease, stroke .5s; } #cratere { transition:fill .5s; }
+  @media (prefers-reduced-motion:reduce) { .fumee, .etincelle { animation:none; } }
 </style>
 </head>
 <body>
@@ -67,9 +78,9 @@
 </header>
 <nav>
   <strong style="color:#fff;margin-right:auto">Équipe 6</strong>
-  <a href="/interface" class="actif">Interface simplifiée</a>
-  <a href="/">Démonstration complète</a>
+  <a href="/" class="actif">Évaluer un étudiant</a>
   <a href="/tableau-de-bord">Tableau de bord</a>
+  <a href="/projet">Le projet</a>
 </nav>
 
 <main>
@@ -100,6 +111,27 @@
   <div class="colonne-resultat">
     <section aria-labelledby="titre-resultat">
       <h2 id="titre-resultat"><span class="numero">3</span>Résultat</h2>
+      <div class="zone-volcan" id="zone-volcan" hidden>
+        <svg class="volcan" viewBox="0 0 300 250" role="img" aria-label="Volcan : plus le risque est élevé, plus il est actif">
+          <defs>
+            <linearGradient id="montagne" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3a3a"/><stop offset="1" stop-color="#241d24"/></linearGradient>
+            <radialGradient id="degradeLueur"><stop offset="0" stop-color="var(--couleur-lave,#fbbf24)" stop-opacity=".9"/><stop offset="1" stop-color="var(--couleur-lave,#fbbf24)" stop-opacity="0"/></radialGradient>
+          </defs>
+          <g id="fumees" style="fill:#9aa3bd"><ellipse class="fumee" cx="150" cy="62" rx="17" ry="12"/><ellipse class="fumee" cx="140" cy="60" rx="14" ry="10"/><ellipse class="fumee" cx="160" cy="60" rx="15" ry="11"/></g>
+          <ellipse id="lueur" cx="150" cy="74" rx="70" ry="42" fill="url(#degradeLueur)"/>
+          <polygon points="18,240 108,96 132,72 168,72 192,96 282,240" fill="url(#montagne)"/>
+          <path id="coulee" d="M150 76 C 142 110, 156 140, 138 172 S 128 215, 120 240" pathLength="100" fill="none" stroke="#fbbf24" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 100"/>
+          <path d="M165 78 C 172 105, 166 130, 178 160" pathLength="100" fill="none" stroke="#fb923c" stroke-width="4" stroke-linecap="round" id="coulee2" stroke-dasharray="0 100" style="transition:stroke-dasharray .6s ease"/>
+          <ellipse id="cratere" cx="150" cy="73" rx="22" ry="6" fill="#fbbf24"/>
+          <g id="etincelles" style="fill:#ffd37a" visibility="hidden">
+            <circle class="etincelle" cx="140" cy="66" r="3" style="--dx:-34px"/><circle class="etincelle" cx="150" cy="64" r="3.5" style="--dx:4px"/>
+            <circle class="etincelle" cx="160" cy="66" r="3" style="--dx:36px"/><circle class="etincelle" cx="146" cy="66" r="2.5" style="--dx:-14px"/>
+            <circle class="etincelle" cx="156" cy="66" r="2.5" style="--dx:18px"/>
+          </g>
+          <path d="M0 240 H300" stroke="#2a3557" stroke-width="2"/>
+        </svg>
+        <div class="etat" id="etatVolcan"></div>
+      </div>
       <div id="resultat" aria-live="polite">
         <div class="niveau vide"><div class="titre-niveau">Choisis un étudiant</div><div>ou clique sur « Répondre sans dossier ».</div></div>
       </div>
@@ -249,9 +281,30 @@ async function calculer() {
   }
 }
 
+const ETATS_VOLCAN = { aucun_signe: "Volcan endormi", a_surveiller: "Le volcan fume", recommande: "Volcan actif", urgent: "Éruption !" };
+const COULEURS_LAVE = { aucun_signe: "#34d399", a_surveiller: "#fbbf24", recommande: "#fb923c", urgent: "#ef4444" };
+
+function animerVolcan(aide, probabilite) {
+  const couleur = COULEURS_LAVE[aide.code], risque = Math.min(Math.max(probabilite, 0), 1);
+  document.getElementById("zone-volcan").hidden = false;
+  document.querySelector("svg.volcan").style.setProperty("--couleur-lave", couleur);
+  document.getElementById("cratere").setAttribute("fill", couleur);
+  document.getElementById("lueur").style.opacity = String(0.15 + 0.85 * risque);
+  const coulee = document.getElementById("coulee"), coulee2 = document.getElementById("coulee2");
+  coulee.setAttribute("stroke", couleur);
+  coulee.style.strokeDasharray = (risque < 0.3 ? 0 : Math.round(risque * 100)) + " 100";
+  coulee2.style.strokeDasharray = (risque < 0.6 ? 0 : Math.round(risque * 70)) + " 100";
+  const fumees = document.getElementById("fumees");
+  fumees.style.setProperty("--opacite-fumee", String(0.15 + 0.6 * risque));
+  fumees.style.setProperty("--duree", (6 - 3 * risque).toFixed(1) + "s");
+  document.getElementById("etincelles").setAttribute("visibility", aide.code === "urgent" ? "visible" : "hidden");
+  document.getElementById("etatVolcan").textContent = ETATS_VOLCAN[aide.code];
+}
+
 function afficherResultat(resultats) {
   const aide = resultats.niveau_aide;
   const pourcentage = Math.round(aide.probabilite_eleve * 1000) / 10;
+  animerVolcan(aide, aide.probabilite_eleve);
   const carte = element("div", undefined, "niveau " + aide.code);
   carte.append(element("div", aide.icone, "icone"), element("div", aide.titre, "titre-niveau"), element("div", aide.action));
   carte.firstChild.setAttribute("aria-hidden", "true");

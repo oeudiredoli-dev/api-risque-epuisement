@@ -9,6 +9,7 @@ import json
 import logging
 import math
 import os
+from pathlib import Path
 import sys
 from datetime import datetime, timezone
 from typing import Literal, Optional
@@ -19,7 +20,7 @@ from flask import Flask, jsonify, request, send_file   # Flask : micro-framework
 from pydantic import BaseModel, Field, ValidationError   # Pydantic : validation des données reçues
 
 from configuration import (
-    CATEGORIES_ORDINALES, CHEMIN_MODELE_VOLET1, CHEMIN_MODELE_VOLET2, CHEMIN_PAGE_ACCUEIL, CHEMIN_PAGE_INTERFACE, CHEMIN_PAGE_TABLEAU_DE_BORD, CHEMIN_REGISTRE, COLONNES_VOLET1,
+    CATEGORIES_ORDINALES, CHEMIN_MODELE_VOLET1, CHEMIN_MODELE_VOLET2, CHEMIN_PAGE_ACCUEIL, CHEMIN_PAGE_INTERFACE, CHEMIN_PAGE_PROJET, CHEMIN_PAGE_TABLEAU_DE_BORD, CHEMIN_REGISTRE, COLONNES_VOLET1,
     COLONNES_VOLET2, ETAPES_INTERFACE, GROUPES_FORMULAIRE, LIBELLES_FRANCAIS, MOTS_PAR_VARIABLE, NIVEAUX_AIDE,
     NOMS_NIVEAUX_RISQUE, POIDS_INDICE_RISQUE, SCORE_EPUISEMENT_TYPIQUE, SEUIL_DECISION_SOUTIEN,
     VALEURS_NOMINALES, VALEURS_PAR_DEFAUT, VARIABLES_INTERFACE, calculer_niveau_aide, mot_le_plus_proche,
@@ -159,8 +160,20 @@ def enregistrer_requete(endpoint: str, donnees: dict, resultat: dict) -> None:
 # ------------------------------------------------------------------
 @app.route("/", methods=["GET"])
 def page_accueil():
-    """Page de démonstration : formulaire, résultat expliqué, objectifs des Jalons 1 et 2."""
+    """Page d'accueil = l'interface simple (recherche, questions en mots, volcan, niveau d'aide)."""
     return send_file(CHEMIN_PAGE_ACCUEIL, mimetype="text/html")
+
+
+@app.route("/demonstration", methods=["GET"])
+def page_demonstration_complete():
+    """Ancienne page de démonstration (formulaire complet, volet 2 inclus)."""
+    return send_file(Path(__file__).parent / "pages" / "index.html", mimetype="text/html")
+
+
+@app.route("/projet", methods=["GET"])
+def page_projet():
+    """Page pour la correction : objectifs et résultats des Jalons 1 et 2, choix du modèle, limites, endpoints."""
+    return send_file(CHEMIN_PAGE_PROJET, mimetype="text/html")
 
 
 @app.route("/interface", methods=["GET"])
@@ -325,6 +338,35 @@ def predire_soutien():
     except Exception:
         app.logger.exception("Erreur pendant la prédiction du volet 2")
         return jsonify({"erreur": "Erreur interne pendant la prédiction"}), 500
+
+
+# ------------------------------------------------------------------
+# Pages d'erreur claires (au lieu d'un « Not Found » sec) : un navigateur voit une page avec des liens,
+# un programme (requête JSON) reçoit un JSON.
+# ------------------------------------------------------------------
+PAGE_ERREUR = """<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{titre}</title><style>body{{font-family:system-ui,sans-serif;background:#0f1424;color:#e8ecf8;display:grid;place-items:center;min-height:100vh;margin:0}}
+main{{max-width:520px;padding:24px}}a{{color:#9db4ff}}h1{{margin:0 0 8px}}li{{margin:6px 0}}</style></head><body><main>
+<h1>{titre}</h1><p>{explication}</p><ul>
+<li><a href="/">Évaluer un étudiant</a></li><li><a href="/tableau-de-bord">Tableau de bord du personnel</a></li>
+<li><a href="/projet">Le projet : Jalons 1 et 2, modèle et résultats</a></li></ul></main></body></html>"""
+
+
+def repondre_erreur(code: int, titre: str, explication: str):
+    if request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html":   # navigateur
+        return PAGE_ERREUR.format(titre=titre, explication=explication), code
+    return jsonify({"erreur": titre, "details": explication}), code
+
+
+@app.errorhandler(404)
+def page_introuvable(_erreur):
+    return repondre_erreur(404, "Page introuvable", "Cette adresse n'existe pas dans l'API. Voici les pages disponibles :")
+
+
+@app.errorhandler(405)
+def methode_non_permise(_erreur):
+    return repondre_erreur(405, "Cette adresse sert aux programmes, pas au navigateur",
+                           "Elle reçoit des données par POST (envoyées par la page d'évaluation). Pour essayer le modèle, utilise l'interface :")
 
 
 # Point d'entrée pour le développement local (en production, gunicorn lance main:app)

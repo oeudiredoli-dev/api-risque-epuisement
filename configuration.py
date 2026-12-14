@@ -61,7 +61,8 @@ def convertir_score_en_niveau(score_epuisement: float) -> int:
 
 # ----- Affichage (page de démonstration) -----
 CHEMIN_METRIQUES = DOSSIER_RACINE / "modeles_serialises" / "metriques.json"
-CHEMIN_PAGE_ACCUEIL = DOSSIER_RACINE / "pages" / "index.html"
+CHEMIN_PAGE_ACCUEIL = DOSSIER_RACINE / "pages" / "interface.html"   # « / » = l'interface simple
+CHEMIN_PAGE_PROJET = DOSSIER_RACINE / "pages" / "projet.html"
 CHEMIN_PAGE_INTERFACE = DOSSIER_RACINE / "pages" / "interface.html"
 
 LIBELLES_FRANCAIS = {
