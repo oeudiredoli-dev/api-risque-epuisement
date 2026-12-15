@@ -5,6 +5,24 @@ Deux modèles de régression logistique sont servis par une API Flask : le nivea
 
 > **À savoir :** les modèles de `modeles_serialises/` ont été entraînés sur le jeu Kaggle **synthétique** de 15 000 étudiants (licence MIT), pas sur des données réelles. En relançant les modèles sauvegardés sur le jeu de validation (60 / 20 / 20, graine 42), on retrouve un F1 macro de 0,640 (volet 1) et un F1 « oui » de 0,597 (volet 2). Le résultat est une estimation, jamais un diagnostic.
 
+## Voir l'interface
+
+L'interface web est servie par l'API elle-même, dans le conteneur Docker. Pour la voir :
+
+```text
+docker build -t api-risque-epuisement .
+docker run -p 8000:8000 api-risque-epuisement
+```
+
+Puis ouvrir **http://localhost:8000/** dans le navigateur.
+
+| Adresse | Contenu |
+|---|---|
+| http://localhost:8000/ | Interface : dossier étudiant, évaluation en direct, niveau d'aide |
+| http://localhost:8000/tableau-de-bord | Tableau de bord du personnel (150 étudiants) |
+| http://localhost:8000/projet | Le projet : Jalons 1 et 2, modèle et résultats |
+| http://localhost:8000/demonstration | Ancienne page de démonstration (formulaire complet) |
+
 ## Structure du projet
 
 ```text
